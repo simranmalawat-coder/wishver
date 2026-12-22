@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.wishver",
+      "sha256_cert_fingerprints": [
+        "90:12:62:37:D9:F7:CA:9F:F3:DF:9C:EF:A1:2B:D3:19:32:9F:88:00:69:73:F7:6E:A9:C6:64:C1:06:0B:A5:77",
+        "57:6D:B4:C1:5F:DD:AB:DA:C0:EE:D0:0B:EE:6F:51:EC:CD:07:EA:15:64:AA:4D:C8:9B:34:96:9A:D3:F2:3E:74"
+      ]
+    }
+  }
+]
