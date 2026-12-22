@@ -15,8 +15,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:#FFFBF7;color:#5A2333
 main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-direction:column;align-items:center}
 .brand{font-family:'Playfair Display',serif;font-weight:700;color:#B54B6A;font-size:17px;margin-bottom:30px}
 .brand span{font-family:'Dancing Script',cursive;font-size:22px}
-.card{width:100%;max-width:330px;aspect-ratio:4/5;padding:22px 22px 18px;position:relative;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}
-.cardpic{display:block;width:100%;max-width:330px;aspect-ratio:4/5;border-radius:12px;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);object-fit:cover}
+.card{width:100%;max-width:330px;aspect-ratio:4/5;position:relative;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);overflow:hidden}
 .tape{position:absolute;top:-6px;left:50%;width:96px;height:26px;margin-left:-48px;background:rgba(245,200,212,.85);transform:rotate(3deg)}
 .big{font-size:64px;line-height:1;margin:18px 0 8px}
 .head{font-family:'Dancing Script',cursive;font-size:34px;line-height:1.1}
@@ -52,15 +51,10 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
   <div class="brand">Wish<span>ver</span></div>
   <div id="out"></div>
 </main>
+<script src="card.js"></script>
 <script>
 // A Wishver card lives in this page's #… part, which browsers never send to any server.
 // The app packs it as gzip + base64url JSON (app/lib/services/card_link.dart); this unpacks and draws it.
-const PALETTES = [ // bg, ink, accent, soft (same order as the app's cardPalettes)
-  ['#FCEDE6','#5A2333','#B8506A','#F6D3D9'], ['#F7ECE2','#4A2A1E','#B5603F','#F1D6C6'],
-  ['#FAF4EA','#3E2E1F','#A67C3D','#F1E3C6'], ['#F5ECEE','#4A2638','#8E4B6B','#EBD3DD'],
-  ['#5B1A1F','#F8E1C6','#F2A93B','#7A2A30'], ['#F6EEE6','#3F2A20','#8A5A44','#EBDACB'],
-  ['#EAF5F0','#1F4A3F','#3F9E8C','#CDEBE1'], ['#241A2E','#F3E6F5','#E07A93','#3A2A48'],
-];
 const MUSIC = ['open.spotify.com','spotify.link','youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com',
   'www.jiosaavn.com','jiosaavn.com','music.apple.com','gaana.com','wynk.in'];
 const PLAY = 'https://play.google.com/store/apps/details?id=app.wishver';
@@ -81,13 +75,6 @@ function looks(x) {
     out[m[1]] = { font: FONTS[m[2]], scale: pct / 100, color: m[4] ? '#' + m[4].slice(2) : null };
   }
   return out;
-}
-function styled(e, look, size) {
-  if (!look) return e;
-  if (look.font) { e.style.fontFamily = look.font[0]; e.style.fontWeight = look.font[1]; }
-  e.style.fontSize = Math.round(size * look.scale) + 'px';
-  if (look.color) e.style.color = look.color;
-  return e;
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
@@ -132,7 +119,6 @@ function listen(url, title, artist) {
 async function show() {
   const out = document.getElementById('out');
   let data = location.hash.slice(1);
-  let pic = ''; // the picture of the card as made, when the app sent one
   let c;
   if (/^[A-Za-z0-9]{8}$/.test(data)) {
     try {
@@ -140,7 +126,6 @@ async function show() {
       const j = r && r.ok ? await r.json() : null;
       if (!j || typeof j.data !== 'string') throw 0;
       data = j.data;
-      if (typeof j.pic === 'string' && /^\/c\/[A-Za-z0-9]{8}\/p$/.test(j.pic)) pic = STORE + j.pic;
     } catch {
       out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
       const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
@@ -153,30 +138,14 @@ async function show() {
     const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
     return;
   }
-  const [bg, ink, accent, soft] = PALETTES[Number(String(c.s || '').split('.')[1]) || 0] || PALETTES[0];
-  const occ = c.o === 'A' ? 'Happy Anniversary' : c.o === 'O' ? (cut(c.l, 40) || 'Congratulations') : 'Happy Birthday';
-  const hindi = /[\u0900-\u097F]/.test(c.w || '');
   document.title = `${cut(c.f, 40) || 'Someone'} sent you a Wishver card 💌`;
-
-  const card = el('div', 'card'); card.style.background = bg; card.style.color = ink;
-  card.append(el('div', 'tape'));
-  const n = Number.isInteger(c.n) && c.n > 0 && c.n < 150 ? c.n : null;
-  card.append(el('div', 'big', n ? String(n) : (c.o === 'A' ? '💍' : c.o === 'O' ? '✨' : '🎂')));
-  const lk = looks(c.x);
-  // The sender's own words for the greeting and the name line, when they changed them.
+  // The card as the app draws it: layout, colours, decoration, each text's look and the sender's own words.
   const own = (k) => c.xt && typeof c.xt === 'object' ? cut(c.xt[k], 60) : '';
-  const head = el('div', 'head', own('h') || (hindi && c.o !== 'O' ? (c.o === 'A' ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : occ)); head.style.color = accent; head.style.whiteSpace = 'pre-line'; card.append(styled(head, lk.h, 34));
-  card.append(styled(el('div', 'name', own('n') || cut(c.t, 40)), lk.n, 22));
-  card.append(styled(el('div', 'wish', cut(c.w, 600)), lk.w, 15));
-  if (cut(c.f, 40)) { const f = el('div', 'from', `Love, ${cut(c.f, 40)}`); f.style.color = accent; card.append(f); }
-  // The picture of the card exactly as it was made (photo, layout, fonts); the drawn card if it won't load.
-  if (pic) {
-    const img = el('img', 'cardpic');
-    img.alt = `A card for ${cut(c.t, 40)}`;
-    img.onerror = () => img.replaceWith(card);
-    img.src = pic;
-    out.append(img);
-  } else out.append(card);
+  const drawn = drawCard(c, looks(c.x), own);
+  out.append(drawn.el);
+  drawn.fit();
+  document.fonts.ready.then(drawn.fit);
+  addEventListener('resize', drawn.fit);
 
   const url = cut(c.m, 300);
   const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
