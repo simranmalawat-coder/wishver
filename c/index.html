@@ -63,6 +63,8 @@ const PALETTES = [ // bg, ink, accent, soft (same order as the app's cardPalette
 const MUSIC = ['open.spotify.com','spotify.link','youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com',
   'www.jiosaavn.com','jiosaavn.com','music.apple.com','gaana.com','wynk.in'];
 const PLAY = 'https://play.google.com/store/apps/details?id=app.wishver';
+// Short links (#k9Xr2QaB): the card is kept for 7 days by Wishver's helper (card-worker in the app repo).
+const STORE = ''; // TODO: the Worker's address once deployed
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
@@ -106,8 +108,20 @@ function listen(url, title, artist) {
 
 async function show() {
   const out = document.getElementById('out');
-  const data = location.hash.slice(1);
+  let data = location.hash.slice(1);
   let c;
+  if (/^[A-Za-z0-9]{8}$/.test(data)) {
+    try {
+      const r = STORE ? await fetch(`${STORE}/c/${data}`) : null;
+      const j = r && r.ok ? await r.json() : null;
+      if (!j || typeof j.data !== 'string') throw 0;
+      data = j.data;
+    } catch {
+      out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
+      const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
+      return;
+    }
+  }
   try { if (!data || data.length > 4000) throw 0; c = await unpack(data); if (c.v !== 1 || !cut(c.t, 40) || !cut(c.w, 600)) throw 0; }
   catch {
     out.append(el('p', 'err', "This card link looks broken. Ask them to send it again."));
