@@ -171,7 +171,7 @@ async function show() {
   env.append(el('p', '', `${cut(c.f, 40) || 'Someone'} sent you a card`));
   env.append(el('small', '', 'Tap to open'));
   document.body.append(env);
-  const tune = c.bg === 'hb' || c.bg === 'ch' ? new Audio(`${c.bg}.m4a`) : null;
+  const tune = ['hb', 'pa', 'tw', 'cn', 'fe', 'ch'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
   env.addEventListener('click', () => {
     env.classList.add('gone');
     if (!tune) return;
