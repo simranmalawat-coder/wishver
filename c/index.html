@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You got a Wishver card 💌</title>
+<meta property="og:title" content="You got a Wishver card 💌">
+<meta property="og:description" content="Tap to open your card (and song).">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',system-ui,sans-serif;background:#FFFBF7;color:#5A2333;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-direction:column;align-items:center}
+.brand{font-family:'Playfair Display',serif;font-weight:700;color:#B54B6A;font-size:17px;margin-bottom:30px}
+.brand span{font-family:'Dancing Script',cursive;font-size:22px}
+.card{width:100%;max-width:330px;aspect-ratio:4/5;padding:22px 22px 18px;position:relative;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}
+.tape{position:absolute;top:-6px;left:50%;width:96px;height:26px;margin-left:-48px;background:rgba(245,200,212,.85);transform:rotate(3deg)}
+.big{font-size:64px;line-height:1;margin:18px 0 8px}
+.head{font-family:'Dancing Script',cursive;font-size:34px;line-height:1.1}
+.name{font-family:'Playfair Display',serif;font-weight:600;font-size:22px;margin:4px 0 12px}
+.wish{font-size:15px;line-height:1.5;flex:1;overflow:auto;white-space:pre-wrap}
+.from{font-family:'Dancing Script',cursive;font-size:22px;margin-top:8px}
+.song{width:100%;max-width:330px;margin-top:26px;position:relative}
+.song .tag{position:absolute;top:-10px;left:12px;background:#B54B6A;color:#fff;font-size:11px;font-weight:700;padding:2px 9px;border-radius:9px;z-index:1}
+.song iframe{width:100%;border:0;border-radius:12px;display:block}
+.songlink{display:block;background:#1f1f1f;color:#fff;text-decoration:none;border-radius:12px;padding:16px 14px;font-weight:700}
+.btns{width:100%;max-width:330px;display:flex;flex-direction:column;gap:10px;margin-top:28px}
+.btn{display:block;text-align:center;padding:13px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none}
+.b1{background:#B54B6A;color:#fff}.b2{background:#F5C8D4;color:#7A2E45}
+.note{font-size:12px;color:#7A5560;margin-top:18px;text-align:center;line-height:1.5}
+.err{margin-top:40px;text-align:center;line-height:1.6}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="brand">Wish<span>ver</span></div>
+  <div id="out"></div>
+</main>
+<script>
+// A Wishver card lives in this page's #… part, which browsers never send to any server.
+// The app packs it as gzip + base64url JSON (app/lib/services/card_link.dart); this unpacks and draws it.
+const PALETTES = [ // bg, ink, accent, soft (same order as the app's cardPalettes)
+  ['#FCEDE6','#5A2333','#B8506A','#F6D3D9'], ['#F7ECE2','#4A2A1E','#B5603F','#F1D6C6'],
+  ['#FAF4EA','#3E2E1F','#A67C3D','#F1E3C6'], ['#F5ECEE','#4A2638','#8E4B6B','#EBD3DD'],
+  ['#5B1A1F','#F8E1C6','#F2A93B','#7A2A30'], ['#F6EEE6','#3F2A20','#8A5A44','#EBDACB'],
+  ['#EAF5F0','#1F4A3F','#3F9E8C','#CDEBE1'], ['#241A2E','#F3E6F5','#E07A93','#3A2A48'],
+];
+const MUSIC = ['open.spotify.com','spotify.link','youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com',
+  'www.jiosaavn.com','jiosaavn.com','music.apple.com','gaana.com','wynk.in'];
+const PLAY = 'https://play.google.com/store/apps/details?id=app.wishver';
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
+
+async function unpack(data) {
+  const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+
+// The official player for a song link: Spotify's or YouTube's embed; other apps get a button.
+function player(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'https:' || !MUSIC.includes(u.hostname)) return null;
+  if (u.hostname === 'open.spotify.com') {
+    const m = u.pathname.match(/^\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
+    if (m) { const f = el('iframe'); f.src = `https://open.spotify.com/embed/${m[1]}/${m[2]}`; f.height = 152;
+      f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; f.loading = 'lazy'; return f; }
+  }
+  const id = u.hostname === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
+  if (u.hostname.includes('youtu') && id && /^[\w-]{6,20}$/.test(id)) {
+    const f = el('iframe'); f.src = `https://www.youtube-nocookie.com/embed/${id}`; f.height = 186;
+    f.allow = 'encrypted-media; picture-in-picture; fullscreen'; f.loading = 'lazy'; return f;
+  }
+  return null;
+}
+
+async function show() {
+  const out = document.getElementById('out');
+  const data = location.hash.slice(1);
+  let c;
+  try { if (!data || data.length > 4000) throw 0; c = await unpack(data); if (c.v !== 1 || !cut(c.t, 40) || !cut(c.w, 600)) throw 0; }
+  catch {
+    out.append(el('p', 'err', "This card link looks broken. Ask them to send it again."));
+    const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
+    return;
+  }
+  const [bg, ink, accent, soft] = PALETTES[Number(String(c.s || '').split('.')[1]) || 0] || PALETTES[0];
+  const occ = c.o === 'A' ? 'Happy Anniversary' : c.o === 'O' ? (cut(c.l, 40) || 'Congratulations') : 'Happy Birthday';
+  const hindi = /[\u0900-\u097F]/.test(c.w || '');
+  document.title = `${cut(c.f, 40) || 'Someone'} sent you a Wishver card 💌`;
+
+  const card = el('div', 'card'); card.style.background = bg; card.style.color = ink;
+  card.append(el('div', 'tape'));
+  const n = Number.isInteger(c.n) && c.n > 0 && c.n < 150 ? c.n : null;
+  card.append(el('div', 'big', n ? String(n) : (c.o === 'A' ? '💍' : c.o === 'O' ? '✨' : '🎂')));
+  const head = el('div', 'head', hindi && c.o !== 'O' ? (c.o === 'A' ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : occ); head.style.color = accent; card.append(head);
+  card.append(el('div', 'name', cut(c.t, 40)));
+  card.append(el('div', 'wish', cut(c.w, 600)));
+  if (cut(c.f, 40)) { const f = el('div', 'from', `Love, ${cut(c.f, 40)}`); f.style.color = accent; card.append(f); }
+  out.append(card);
+
+  const url = cut(c.m, 300);
+  if (url) {
+    const box = el('div', 'song'); box.append(el('div', 'tag', '🎵 a song for you'));
+    const p = player(url);
+    if (p) box.append(p);
+    else if (MUSIC.includes((() => { try { return new URL(url).hostname; } catch { return ''; } })())) {
+      const a = el('a', 'songlink', `▶ ${[cut(c.mt, 80), cut(c.ma, 80)].filter(Boolean).join(' · ') || 'Play the song'}`);
+      a.href = url; a.target = '_blank'; a.rel = 'noopener'; box.append(a);
+    }
+    if (box.children.length > 1) out.append(box);
+  }
+
+  const btns = el('div', 'btns');
+  const open = el('a', 'btn b1', 'Open in Wishver 💌'); open.href = 'wishver://card#' + data;
+  const get = el('a', 'btn b2', 'Get Wishver'); get.href = PLAY;
+  btns.append(open, get); out.append(btns);
+  out.append(el('p', 'note', 'Make cards like this for the people you love. The card is inside the link: nobody else stores it.'));
+}
+show();
+</script>
+</body>
+</html>
