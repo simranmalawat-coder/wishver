@@ -8,7 +8,7 @@
 <meta property="og:description" content="Tap to open your card (and song).">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Dancing+Script:wght@700&family=Great+Vibes&family=Caveat:wght@600&family=Pacifico&family=Lora:wght@600&family=Montserrat:wght@700&family=Abril+Fatface&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'DM Sans',system-ui,sans-serif;background:#FFFBF7;color:#5A2333;min-height:100vh;display:flex;justify-content:center}
@@ -16,6 +16,7 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .brand{font-family:'Playfair Display',serif;font-weight:700;color:#B54B6A;font-size:17px;margin-bottom:30px}
 .brand span{font-family:'Dancing Script',cursive;font-size:22px}
 .card{width:100%;max-width:330px;aspect-ratio:4/5;padding:22px 22px 18px;position:relative;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}
+.cardpic{display:block;width:100%;max-width:330px;aspect-ratio:4/5;border-radius:12px;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);object-fit:cover}
 .tape{position:absolute;top:-6px;left:50%;width:96px;height:26px;margin-left:-48px;background:rgba(245,200,212,.85);transform:rotate(3deg)}
 .big{font-size:64px;line-height:1;margin:18px 0 8px}
 .head{font-family:'Dancing Script',cursive;font-size:34px;line-height:1.1}
@@ -66,6 +67,28 @@ const PLAY = 'https://play.google.com/store/apps/details?id=app.wishver';
 // Short links (#k9Xr2QaB): the card is kept for 7 days by Wishver's helper (card-worker in the app repo).
 const STORE = 'https://wishver-cards.wishver.workers.dev';
 
+// A text's own look from the app (c.x = "h:script,120,ff5a2333;…"): font, size %, colour. Unknown parts are ignored.
+const FONTS = { script: ["'Dancing Script',cursive", 700], serif: ["'Playfair Display',serif", 600], sans: ["'DM Sans',sans-serif", 500],
+  flowing: ["'Great Vibes',cursive", 400], handwritten: ["'Caveat',cursive", 600], playful: ["'Pacifico',cursive", 400],
+  classic: ["'Lora',serif", 600], bold: ["'Montserrat',sans-serif", 700], display: ["'Abril Fatface',serif", 400] };
+function looks(x) {
+  const out = {};
+  if (typeof x !== 'string' || x.length > 120) return out;
+  for (const part of x.split(';')) {
+    const m = /^([hnw]):([a-z]*),(\d{2,3}),([0-9a-f]{8})?$/.exec(part);
+    if (!m || (m[2] && !FONTS[m[2]])) continue;
+    const pct = Number(m[3]); if (pct < 60 || pct > 160) continue;
+    out[m[1]] = { font: FONTS[m[2]], scale: pct / 100, color: m[4] ? '#' + m[4].slice(2) : null };
+  }
+  return out;
+}
+function styled(e, look, size) {
+  if (!look) return e;
+  if (look.font) { e.style.fontFamily = look.font[0]; e.style.fontWeight = look.font[1]; }
+  e.style.fontSize = Math.round(size * look.scale) + 'px';
+  if (look.color) e.style.color = look.color;
+  return e;
+}
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
 
@@ -109,6 +132,7 @@ function listen(url, title, artist) {
 async function show() {
   const out = document.getElementById('out');
   let data = location.hash.slice(1);
+  let pic = ''; // the picture of the card as made, when the app sent one
   let c;
   if (/^[A-Za-z0-9]{8}$/.test(data)) {
     try {
@@ -116,6 +140,7 @@ async function show() {
       const j = r && r.ok ? await r.json() : null;
       if (!j || typeof j.data !== 'string') throw 0;
       data = j.data;
+      if (typeof j.pic === 'string' && /^\/c\/[A-Za-z0-9]{8}\/p$/.test(j.pic)) pic = STORE + j.pic;
     } catch {
       out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
       const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
@@ -137,11 +162,21 @@ async function show() {
   card.append(el('div', 'tape'));
   const n = Number.isInteger(c.n) && c.n > 0 && c.n < 150 ? c.n : null;
   card.append(el('div', 'big', n ? String(n) : (c.o === 'A' ? '💍' : c.o === 'O' ? '✨' : '🎂')));
-  const head = el('div', 'head', hindi && c.o !== 'O' ? (c.o === 'A' ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : occ); head.style.color = accent; card.append(head);
-  card.append(el('div', 'name', cut(c.t, 40)));
-  card.append(el('div', 'wish', cut(c.w, 600)));
+  const lk = looks(c.x);
+  // The sender's own words for the greeting and the name line, when they changed them.
+  const own = (k) => c.xt && typeof c.xt === 'object' ? cut(c.xt[k], 60) : '';
+  const head = el('div', 'head', own('h') || (hindi && c.o !== 'O' ? (c.o === 'A' ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : occ)); head.style.color = accent; head.style.whiteSpace = 'pre-line'; card.append(styled(head, lk.h, 34));
+  card.append(styled(el('div', 'name', own('n') || cut(c.t, 40)), lk.n, 22));
+  card.append(styled(el('div', 'wish', cut(c.w, 600)), lk.w, 15));
   if (cut(c.f, 40)) { const f = el('div', 'from', `Love, ${cut(c.f, 40)}`); f.style.color = accent; card.append(f); }
-  out.append(card);
+  // The picture of the card exactly as it was made (photo, layout, fonts); the drawn card if it won't load.
+  if (pic) {
+    const img = el('img', 'cardpic');
+    img.alt = `A card for ${cut(c.t, 40)}`;
+    img.onerror = () => img.replaceWith(card);
+    img.src = pic;
+    out.append(img);
+  } else out.append(card);
 
   const url = cut(c.m, 300);
   const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
