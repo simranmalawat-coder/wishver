@@ -64,7 +64,7 @@ const MUSIC = ['open.spotify.com','spotify.link','youtube.com','www.youtube.com'
   'www.jiosaavn.com','jiosaavn.com','music.apple.com','gaana.com','wynk.in'];
 const PLAY = 'https://play.google.com/store/apps/details?id=app.wishver';
 // Short links (#k9Xr2QaB): the card is kept for 7 days by Wishver's helper (card-worker in the app repo).
-const STORE = ''; // TODO: the Worker's address once deployed
+const STORE = 'https://wishver-cards.wishver.workers.dev';
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
