@@ -31,6 +31,19 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .b1{background:#B54B6A;color:#fff}.b2{background:#F5C8D4;color:#7A2E45}
 .note{font-size:12px;color:#7A5560;margin-top:18px;text-align:center;line-height:1.5}
 .err{margin-top:40px;text-align:center;line-height:1.6}
+.env{position:fixed;inset:0;background:#FFFBF7;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;z-index:5;transition:opacity .5s}
+.env.gone{opacity:0;pointer-events:none}
+.env .e{width:220px;height:150px;background:#F5C8D4;border-radius:10px;position:relative;box-shadow:0 10px 26px rgba(181,75,106,.25);animation:bob 2s ease-in-out infinite}
+.env .e::before{content:"";position:absolute;left:0;right:0;top:0;height:0;border-left:110px solid transparent;border-right:110px solid transparent;border-top:86px solid #E9A9BC;border-radius:10px 10px 0 0}
+.env .e span{position:absolute;left:50%;top:62px;transform:translateX(-50%);font-size:30px}
+.env p{margin-top:26px;font-family:'Playfair Display',serif;font-size:20px;color:#5A2333}
+.env small{margin-top:6px;color:#7A5560}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.mute{position:fixed;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15);font-size:20px;cursor:pointer;z-index:4}
+.listen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.listen a{background:#fff;color:#1f1f1f;text-decoration:none;border-radius:18px;padding:6px 12px;font-size:13px;font-weight:700}
+.songbox{background:#1f1f1f;color:#fff;border-radius:12px;padding:16px 14px 14px}
+.songbox b{display:block}.songbox i{font-style:normal;color:#bbb;font-size:13px}
 </style>
 </head>
 <body>
@@ -79,6 +92,18 @@ function player(url) {
   return null;
 }
 
+// Where to hear the full song: the picked link, then searches in the other apps (same as the app's listenLinks).
+function listen(url, title, artist) {
+  const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+  const name = host.includes('spotify') ? 'Spotify' : host.includes('music.youtube') ? 'YouTube Music' : host.includes('youtu') ? 'YouTube'
+    : host.includes('apple') ? 'Apple Music' : host.includes('saavn') ? 'JioSaavn' : host.includes('gaana') ? 'Gaana' : host.includes('wynk') ? 'Wynk' : 'Listen';
+  const out = [[name, url]];
+  const q = encodeURIComponent([title, artist].filter(Boolean).join(' '));
+  if (q) for (const [n, u] of [['Apple Music', `https://music.apple.com/in/search?term=${q}`], ['Spotify', `https://open.spotify.com/search/${q}`],
+      ['YouTube', `https://www.youtube.com/results?search_query=${q}`]]) if (!name.startsWith(n)) out.push([n, u]);
+  return out;
+}
+
 async function show() {
   const out = document.getElementById('out');
   const data = location.hash.slice(1);
@@ -105,15 +130,19 @@ async function show() {
   out.append(card);
 
   const url = cut(c.m, 300);
-  if (url) {
+  const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+  if (url && MUSIC.includes(host)) {
     const box = el('div', 'song'); box.append(el('div', 'tag', '🎵 a song for you'));
+    const title = cut(c.mt, 80), artist = cut(c.ma, 80);
     const p = player(url);
     if (p) box.append(p);
-    else if (MUSIC.includes((() => { try { return new URL(url).hostname; } catch { return ''; } })())) {
-      const a = el('a', 'songlink', `▶ ${[cut(c.mt, 80), cut(c.ma, 80)].filter(Boolean).join(' · ') || 'Play the song'}`);
-      a.href = url; a.target = '_blank'; a.rel = 'noopener'; box.append(a);
-    }
-    if (box.children.length > 1) out.append(box);
+    else { const sb = el('div', 'songbox'); sb.append(el('b', '', title || 'A song for you')); if (artist) sb.append(el('i', '', artist)); box.append(sb); }
+    const row = el('div', 'listen');
+    for (const [n, u] of listen(url, title, artist)) { const a = el('a', '', '▶ ' + n); a.href = u; a.target = '_blank'; a.rel = 'noopener'; row.append(a); }
+    if (p) { row.style.marginTop = '10px'; }
+    const holder = p ? box : box.querySelector('.songbox');
+    holder.append(row);
+    out.append(box);
   }
 
   const btns = el('div', 'btns');
@@ -121,6 +150,23 @@ async function show() {
   const get = el('a', 'btn b2', 'Get Wishver'); get.href = PLAY;
   btns.append(open, get); out.append(btns);
   out.append(el('p', 'note', 'Make cards like this for the people you love. The card is inside the link: nobody else stores it.'));
+
+  // A closed envelope first: the tap that opens it also lets the phone play the tune (phones block sound before a tap).
+  const env = el('div', 'env');
+  const e = el('div', 'e'); e.append(el('span', '', '💌')); env.append(e);
+  env.append(el('p', '', `${cut(c.f, 40) || 'Someone'} sent you a card`));
+  env.append(el('small', '', 'Tap to open'));
+  document.body.append(env);
+  const tune = c.bg === 'hb' || c.bg === 'ch' ? new Audio(`${c.bg}.m4a`) : null;
+  env.addEventListener('click', () => {
+    env.classList.add('gone');
+    if (!tune) return;
+    tune.volume = 0.7; tune.play().catch(() => {});
+    const m = el('button', 'mute', '🔊'); m.title = 'Mute';
+    m.onclick = () => { tune.muted = !tune.muted; m.textContent = tune.muted ? '🔇' : '🔊'; if (!tune.muted && tune.ended) { tune.currentTime = 0; tune.play(); } };
+    document.body.append(m);
+    for (const f of document.querySelectorAll('iframe')) f.addEventListener('focus', () => tune.pause());
+  }, { once: true });
 }
 show();
 </script>
