@@ -163,7 +163,7 @@ async function show() {
   const open = el('a', 'btn b1', 'Open in Wishver 💌'); open.href = 'wishver://card#' + data;
   const get = el('a', 'btn b2', 'Get Wishver'); get.href = PLAY;
   btns.append(open, get); out.append(btns);
-  out.append(el('p', 'note', 'Make cards like this for the people you love. Cards stay online for 7 days, then they're deleted.'));
+  out.append(el('p', 'note', 'Make cards like this for the people you love. Cards stay online for 7 days, then they’re deleted.'));
 
   // A closed envelope first: the tap that opens it also lets the phone play the tune (phones block sound before a tap).
   const env = el('div', 'env');
