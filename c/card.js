@@ -10,7 +10,7 @@ const PALETTES = [ // bg, ink, accent, soft, gold (same order as the app's cardP
   ['#5B1A1F', '#F8E1C6', '#F2A93B', '#7A2A30', '#F2C46B'], ['#F6EEE6', '#3F2A20', '#8A5A44', '#EBDACB', '#E3BE8A'],
   ['#EAF5F0', '#1F4A3F', '#3F9E8C', '#CDEBE1', '#D8A64A'], ['#241A2E', '#F3E6F5', '#E07A93', '#3A2A48', '#F2C46B'],
 ];
-const LAYOUTS = ['polaroid', 'wreath', 'marigold', 'minimal', 'balloons', 'letter', 'milestone', 'rings', 'shayari', 'postcard'];
+const LAYOUTS = ['polaroid', 'wreath', 'marigold', 'minimal', 'balloons', 'letter', 'milestone', 'rings', 'shayari', 'postcard', 'classic', 'framed', 'banner'];
 const DECORS = ['flowers', 'hearts', 'sparkles', 'confetti', 'balloons', 'marigolds', 'stars', 'leaves', 'dots', 'ribbons', 'petals', 'none'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const SCRIPT = "'Dancing Script',cursive", SERIF = "'Playfair Display',serif";
@@ -193,7 +193,9 @@ const one = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width
 
 /// Builds the card: c is the unpacked card link, looks/own come from the page (its x and xt).
 function drawCard(c, lk, own) {
-  const spec = String(c.s || '').split('.');
+  // A festival's card: its artwork (fa, unknown ones a star) instead of the cake, and its own look (fs).
+  const fest = c.o === 'O' && typeof c.fa === 'string' ? (FEST.includes(c.fa) ? c.fa : 'star') : '';
+  const spec = String((fest ? c.fs : c.s) || '').split('.');
   const layout = LAYOUTS.includes(spec[0]) ? spec[0] : 'polaroid';
   const p = PALETTES[Number(spec[1])] || PALETTES[0];
   const decor = DECORS.includes(spec[2]) ? spec[2] : 'none';
@@ -202,7 +204,7 @@ function drawCard(c, lk, own) {
   const cut = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
   const name = cut(c.t, 40) || 'You', wish = cut(c.w, 600), from = cut(c.f, 40);
   const hindi = /[\u0900-\u097F]/.test(wish);
-  const headline = hindi ? (anniversary ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : (anniversary ? 'Happy Anniversary' : 'Happy Birthday');
+  const headline = fest ? own('h') || `Happy ${cut(c.l, 40)}` : hindi ? (anniversary ? 'सालगिरह मुबारक' : 'जन्मदिन मुबारक') : (anniversary ? 'Happy Anniversary' : 'Happy Birthday');
   const turning = Number.isInteger(c.n) && c.n > 0 && c.n < 150 ? c.n : null;
   const date = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(c.d || ''));
   const place = Array.isArray(c.pp) && c.pp.length === 3 && c.pp.every(Number.isFinite)
@@ -221,20 +223,24 @@ function drawCard(c, lk, own) {
     fits.push([holder, e, lines]);
     return holder;
   }
+  const pic = (w, h) => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary));
+  // The festival layouts: the artwork on its own (or the cake in a circle), and "Warm regards, Riya" at the end.
+  const hero = (w) => (fest ? placed(box('flex:none', festivalArt(fest, w))) : photo(w * 0.62, soft));
+  const sign = () => from && txt(`${hindi ? 'शुभकामनाओं सहित' : 'Warm regards'}, ${from}`, SCRIPT, 700, 22, accent, 1.1, one + 'flex:none');
   const placed = (e) => { if (place) { e.style.transform = `translate(${place[0]}px,${place[1]}px) scale(${place[2]})`; } return e; };
   function photo(d, ring) {
-    const a = art(d, d, anniversary); a.style.borderRadius = '50%';
+    const a = pic(d, d); a.style.borderRadius = '50%';
     return placed(box(`padding:${ring ? 4 : 0}px;background:${ring || 'transparent'};border-radius:50%;flex:none`, a));
   }
   function stamp() {
-    return box('width:62px;height:74px;padding:2px;background:#fff;border:2px solid ' + accent + ';transform:rotate(0.08rad);flex:none', art(54, 66, anniversary));
+    return box('width:62px;height:74px;padding:2px;background:#fff;border:2px solid ' + accent + ';transform:rotate(0.08rad);flex:none', pic(54, 66));
   }
 
   const L = box(`position:absolute;left:0;top:0;width:${CARD_W}px;display:flex;flex-direction:column;align-items:center;text-align:center;font-family:'DM Sans',sans-serif`);
   switch (layout) {
     case 'polaroid': {
       L.style.padding = '30px 28px 24px';
-      const pol = box(`width:190px;padding:7px 7px 38px;background:#fff;border:1px solid ${LINE};box-shadow:0 4px 10px ${rgba(ink, 0.12)};transform:rotate(-0.06rad)`, art(174, 174, anniversary));
+      const pol = box(`width:190px;padding:7px 7px 38px;background:#fff;border:1px solid ${LINE};box-shadow:0 4px 10px ${rgba(ink, 0.12)};transform:rotate(-0.06rad)`, pic(174, 174));
       const tape = box(`position:absolute;top:-10px;left:50%;width:80px;height:22px;margin-left:-40px;background:${rgba(soft, 0.95)};transform:rotate(0.05rad)`);
       L.append(placed(box('position:relative;flex:none', pol, tape)), box('height:14px;flex:none'),
         t('h', headline, SCRIPT, 700, 34, accent, 1.1), t('n', name, SERIF, 600, 22, ink, 1.15, one), box('height:8px;flex:none'), wishText(13, 4));
@@ -312,8 +318,9 @@ function drawCard(c, lk, own) {
     case 'shayari': {
       L.style.cssText += 'height:100%;padding:16px';
       const inner = box(`flex:1;min-height:0;width:100%;border:0.6px solid ${gold};border-radius:5px;padding:26px 20px 20px;display:flex;flex-direction:column;align-items:center`);
-      const w = wishText(17, 9, 'center', SERIF, 600, 1.6); w.style.cssText += 'display:flex;flex-direction:column;justify-content:center';
-      inner.append(t('n', `❦  ${name.toUpperCase()}  ❦`, 'inherit', 400, 13, accent, 1.4, 'letter-spacing:2px;' + one + 'white-space:pre'),
+      const w = wishText(17, fest ? 6 : 9, 'center', SERIF, 600, 1.6); w.style.cssText += 'display:flex;flex-direction:column;justify-content:center';
+      if (fest) inner.append(hero(130), box('height:12px;flex:none'));
+      inner.append(t('n', fest ? name : `❦  ${name.toUpperCase()}  ❦`, 'inherit', 400, 13, accent, 1.4, 'letter-spacing:2px;' + one + 'white-space:pre'),
         box('height:18px;flex:none'), w, box('height:10px;flex:none'), t('h', headline, SCRIPT, 700, 26, accent, 1.1));
       L.append(box(`flex:1;min-height:0;width:100%;border:1.6px solid ${gold};border-radius:8px;padding:5px;display:flex`, inner));
       break;
@@ -322,13 +329,34 @@ function drawCard(c, lk, own) {
       L.style.cssText += 'height:100%;padding:18px';
       const card = box(`flex:1;min-height:0;width:100%;background:${bg};border:1.5px solid ${accent};border-radius:6px;padding:18px 16px 16px;display:flex;flex-direction:column;align-items:stretch;text-align:left`);
       const words = box('flex:1;min-width:0');
-      if (!own('h')) words.append(txt('GREETINGS ON YOUR', 'inherit', 400, 10, accent, 1.4, 'letter-spacing:3px'));
-      words.append(t('h', anniversary ? 'Anniversary' : 'Birthday', SERIF, 700, 30, ink, 1.15));
-      const a = art(288, 150, anniversary); a.style.cssText += 'width:100%;border-radius:4px';
+      if (!own('h') && !fest) words.append(txt('GREETINGS ON YOUR', 'inherit', 400, 10, accent, 1.4, 'letter-spacing:3px'));
+      words.append(t('h', fest ? headline : anniversary ? 'Anniversary' : 'Birthday', SERIF, 700, fest ? 26 : 30, ink, 1.15));
+      const a = pic(288, 150); a.style.cssText += 'width:100%;border-radius:4px';
       card.append(box('display:flex;align-items:flex-start;flex:none', words, placed(box('flex:none', stamp()))), box('height:12px;flex:none'),
         box('flex:none;height:150px;overflow:hidden;border-radius:4px', a), box('height:12px;flex:none'),
         t('n', name, SCRIPT, 700, 28, accent, 1.1, one), box('height:4px;flex:none'), wishText(12.5, 4, 'left'));
       L.append(card);
+      break;
+    }
+    case 'classic': {
+      L.style.padding = '32px 28px 44px';
+      L.append(hero(210), box('height:8px;flex:none'), t('h', headline, SCRIPT, 700, 38, accent, 1.1), box('height:2px;flex:none'),
+        t('n', name, SERIF, 600, 17, ink, 1.15, one), box('height:10px;flex:none'), wishText(15, 5), sign() || '');
+      break;
+    }
+    case 'framed': {
+      L.style.cssText += 'height:100%;padding:16px';
+      const inner = box(`flex:1;min-height:0;width:100%;border:0.7px solid ${gold};border-radius:5px;padding:20px 18px 16px;display:flex;flex-direction:column;align-items:center`);
+      inner.append(hero(160), box('height:8px;flex:none'), t('h', headline, SERIF, 600, 29, ink, 1.15), box('height:2px;flex:none'),
+        t('n', name, SCRIPT, 700, 23, accent, 1.1, one), box(`width:60px;height:1.5px;background:${gold};margin:10px 0;flex:none`), wishText(14, 5), sign() || '');
+      L.append(box(`flex:1;min-height:0;width:100%;border:1.8px solid ${gold};border-radius:8px;padding:5px;display:flex`, inner));
+      break;
+    }
+    case 'banner': {
+      L.append(box(`flex:none;width:100%;height:165px;background:${soft};display:flex;align-items:center;justify-content:center`, hero(200)),
+        box('flex:1;min-height:0;width:100%;padding:14px 28px 44px;display:flex;flex-direction:column;align-items:center',
+          t('h', headline, SERIF, 600, 29, ink, 1.15), box('height:2px;flex:none'), t('n', name, SCRIPT, 700, 23, accent, 1.1, one),
+          box('height:8px;flex:none'), wishText(15, 5), sign()));
       break;
     }
   }
