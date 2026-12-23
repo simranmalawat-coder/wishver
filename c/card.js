@@ -1,7 +1,7 @@
 // The card drawn the way the app draws it (WishCardArt in app/lib/widgets/card_art.dart, 360 × 450):
 // layout, palette, decoration, each text's font / size / colour, the sender's own words and where they put
-// the photo. Photos never leave the phone, so the cake (or the rings) is drawn where the photo is, as the
-// app does for someone without a photo. Keep this in step with card_art.dart and floral.dart.
+// the photo. Photos never leave the phone, so the 3D cake (or rings) is where the photo is, as the app does
+// for someone without a photo; the drawn ones below are for a picture that doesn't load. Keep this in step with card_art.dart and floral.dart.
 
 const CARD_W = 360, CARD_H = 450;
 const PALETTES = [ // bg, ink, accent, soft, gold (same order as the app's cardPalettes)
@@ -182,6 +182,38 @@ function drawDecor(x, w, h, decor, p, seed) {
   });
 }
 
+// The 3D pictures (3d/<name>.webp, the same files as the app's assets/pictures). fp picks one for a festival with
+// two or three; without it (or an unknown one) it's the artwork's own.
+const PICTURES = [...FEST, 'cake', 'rings', 'bouquet', 'letter', 'bears', 'dhol', 'wheat', 'giftbears', 'minime', 'chai'];
+function picture(name, w, h, drawn) {
+  const i = new Image();
+  i.alt = ''; i.draggable = false; i.dataset.picture = name;
+  i.style.cssText = `width:${w}px;height:${h}px;object-fit:contain;display:block;flex:none`;
+  i.onerror = () => i.replaceWith(drawn());
+  i.src = `3d/${name}.webp`;
+  return i;
+}
+// In place of a photo: the picture on the card's soft colour, lighter in the middle (_framedArt in card_art.dart).
+function framedPicture(name, w, h, soft, round, drawn) {
+  const n = parseInt(soft.slice(1), 16), dark = ((n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11) < 120, k = round ? 0.8 : 0.9;
+  const e = box(`width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;background:radial-gradient(circle ${Math.min(w, h) * 0.75}px at 50% 50%,${mix(soft, '#FFFFFF', dark ? 0.14 : 0.6)},${soft})`);
+  e.append(picture(name, w * k, h * k, () => { const d = drawn(); d.style.flex = 'none'; return d; }));
+  return e;
+}
+/// Once the card is opened, its picture starts to turn: the turning version (0.4–1.3 MB) is downloaded then. It begins
+/// at exactly the still picture. Stays still with animations off, on data saver, or if it can't be downloaded.
+async function turnPictures() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData)) return;
+  for (const name of new Set([...document.querySelectorAll('img[data-picture]')].map((i) => i.dataset.picture))) {
+    try {
+      const r = await fetch(`3d/turn/${name}.webp`);
+      if (!r.ok) continue;
+      const url = URL.createObjectURL(await r.blob());
+      for (const i of document.querySelectorAll(`img[data-picture="${name}"]`)) { i.onerror = null; i.src = url; }
+    } catch {}
+  }
+}
+
 // Little pieces of the layouts.
 function box(css, ...kids) { const e = document.createElement('div'); e.style.cssText = 'box-sizing:border-box;' + (css || ''); e.append(...kids.filter(Boolean)); return e; }
 function txt(text, font, weight, size, colour, lh, extra = '') {
@@ -223,13 +255,14 @@ function drawCard(c, lk, own) {
     fits.push([holder, e, lines]);
     return holder;
   }
-  const pic = (w, h) => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary));
-  // The festival layouts: the artwork on its own (or the cake in a circle), and "Warm regards, Riya" at the end.
-  const hero = (w) => (fest ? placed(box('flex:none', festivalArt(fest, w))) : photo(w * 0.62, soft));
+  const shown = fest ? (PICTURES.includes(c.fp) ? c.fp : fest) : anniversary ? 'rings' : 'cake';
+  const pic = (w, h, round) => framedPicture(shown, w, h, soft, round, () => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary)));
+  // The festival layouts: the picture on its own (or the cake in a circle), and "Warm regards, Riya" at the end.
+  const hero = (w) => (fest ? placed(box('flex:none', picture(shown, w, w * 0.76, () => festivalArt(fest, w)))) : photo(w * 0.62, soft));
   const sign = () => from && txt(`${hindi ? 'शुभकामनाओं सहित' : 'Warm regards'}, ${from}`, SCRIPT, 700, 22, accent, 1.1, one + 'flex:none');
   const placed = (e) => { if (place) { e.style.transform = `translate(${place[0]}px,${place[1]}px) scale(${place[2]})`; } return e; };
   function photo(d, ring) {
-    const a = pic(d, d); a.style.borderRadius = '50%';
+    const a = pic(d, d, true); a.style.borderRadius = '50%';
     return placed(box(`padding:${ring ? 4 : 0}px;background:${ring || 'transparent'};border-radius:50%;flex:none`, a));
   }
   function stamp() {
@@ -310,8 +343,10 @@ function drawCard(c, lk, own) {
         [[w * 0.38, '#D8A64A'], [w * 0.62, '#E9C46A']].forEach(([cx, col]) => { x.beginPath(); x.arc(cx, h / 2, h * 0.38, 0, 2 * PI); x.strokeStyle = col; x.lineWidth = 4; x.stroke(); });
       });
       const head = turning ? (hindi ? `${turning} साल का साथ` : `${turning} years of love`) : headline;
-      L.append(photo(130, '#FFFFFF'), box('height:10px;flex:none'), box('flex:none', r), box('height:6px;flex:none'),
-        t('n', name, SERIF, 600, 22, ink, 1.15, 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'),
+      // The picture is the rings already, so an anniversary doesn't need the small drawn pair.
+      if (anniversary) L.append(photo(172, '#FFFFFF'), box('height:16px;flex:none'));
+      else L.append(photo(130, '#FFFFFF'), box('height:10px;flex:none'), box('flex:none', r), box('height:6px;flex:none'));
+      L.append(t('n', name, SERIF, 600, 22, ink, 1.15, 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'),
         t('h', head, SCRIPT, 700, 30, accent, 1.1), box('height:8px;flex:none'), wishText(13, 3));
       break;
     }

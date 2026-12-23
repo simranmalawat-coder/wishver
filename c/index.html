@@ -204,6 +204,7 @@ async function show() {
   const what = festival ? `${/^[AEIO]/.test(festival) ? 'an' : 'a'} ${festival} card` : 'a card';
   const tune = ['hb', 'ch'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
   function tapped() {
+    turnPictures();
     if (counted) opened(counted);
     if (!tune) return;
     tune.volume = 0.7; tune.play().catch(() => {});
