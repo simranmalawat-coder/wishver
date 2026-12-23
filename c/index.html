@@ -38,6 +38,7 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .env .e span{position:absolute;left:50%;top:62px;transform:translateX(-50%);font-size:30px}
 .env p{margin-top:26px;font-family:'Playfair Display',serif;font-size:20px;color:#5A2333}
 .env small{margin-top:6px;color:#7A5560}
+.env .seen{position:absolute;bottom:26px;left:20px;right:20px;text-align:center}
 @keyframes bob{50%{transform:translateY(-8px)}}
 .mute{position:fixed;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15);font-size:20px;cursor:pointer;z-index:4}
 .listen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -116,15 +117,26 @@ function listen(url, title, artist) {
   return out;
 }
 
+// Tells the helper this browser opened the card, once per card.
+function opened(code) {
+  try {
+    const seen = JSON.parse(localStorage.getItem('opened') || '[]');
+    if (seen.includes(code)) return;
+    localStorage.setItem('opened', JSON.stringify([code, ...seen].slice(0, 50)));
+  } catch {}
+  fetch(`${STORE}/c/${code}/open`, { method: 'POST', keepalive: true }).catch(() => {});
+}
+
 async function show() {
   const out = document.getElementById('out');
   let data = location.hash.slice(1);
-  let c;
+  let c, counted = '';
   if (/^[A-Za-z0-9]{8}$/.test(data)) {
     try {
       const r = STORE ? await fetch(`${STORE}/c/${data}`) : null;
       const j = r && r.ok ? await r.json() : null;
       if (!j || typeof j.data !== 'string') throw 0;
+      if (j.count === true) counted = data; // its sender can see how many opened it
       data = j.data;
     } catch {
       out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
@@ -183,10 +195,12 @@ async function show() {
   const e = el('div', 'e'); e.append(el('span', '', '💌')); env.append(e);
   env.append(el('p', '', `${cut(c.f, 40) || 'Someone'} sent you a card`));
   env.append(el('small', '', 'Tap to open'));
+  if (counted) env.append(el('small', 'seen', `${cut(c.f, 40) || 'The sender'} can see when this card is opened`));
   document.body.append(env);
   const tune = ['hb', 'ch'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
   env.addEventListener('click', () => {
     env.classList.add('gone');
+    if (counted) opened(counted);
     if (!tune) return;
     tune.volume = 0.7; tune.play().catch(() => {});
     const m = el('button', 'mute', '🔊'); m.title = 'Mute';
