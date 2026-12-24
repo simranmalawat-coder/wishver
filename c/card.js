@@ -257,9 +257,11 @@ function drawCard(c, lk, own) {
   }
   const shown = fest ? (PICTURES.includes(c.fp) ? c.fp : fest) : anniversary ? 'rings' : 'cake';
   const pic = (w, h, round) => framedPicture(shown, w, h, soft, round, () => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary)));
-  // The festival layouts: the picture on its own (or the cake in a circle), and "Warm regards, Riya" at the end.
+  // The festival layouts: the picture on its own (or the cake in a circle).
   const hero = (w) => (fest ? placed(box('flex:none', picture(shown, w, w * 0.76, () => festivalArt(fest, w)))) : photo(w * 0.62, soft));
-  const sign = () => from && txt(`${hindi ? 'शुभकामनाओं सहित' : 'Warm regards'}, ${from}`, SCRIPT, 700, 22, accent, 1.1, one + 'flex:none');
+  // The sign-off: the sender's own words, else "Love, Riya" on the letter and "Warm regards, Riya" on the festival layouts.
+  const signOff = !['letter', 'classic', 'framed', 'banner'].includes(layout) ? '' : own('s') || (from && (layout === 'letter' ? `Love, ${from}` : `${hindi ? 'शुभकामनाओं सहित' : 'Warm regards'}, ${from}`));
+  const sign = (size = 22, align = 'center') => signOff && t('s', signOff, SCRIPT, 700, size, accent, 1.1, `text-align:${align};flex:none;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden`);
   const placed = (e) => { if (place) { e.style.transform = `translate(${place[0]}px,${place[1]}px) scale(${place[2]})`; } return e; };
   function photo(d, ring) {
     const a = pic(d, d, true); a.style.borderRadius = '50%';
@@ -325,7 +327,7 @@ function drawCard(c, lk, own) {
       const st = placed(box('position:absolute;right:26px;top:34px', stamp()));
       const w = wishText(22, 8, 'left', SCRIPT, 600, 1.36);
       L.append(box('height:26px;flex:none'), t('n', `Dear ${name},`, SCRIPT, 700, 28, ink, 1.1), box('height:12px;flex:none'), w);
-      if (from) L.append(txt(`Love, ${from}`, SCRIPT, 700, 26, accent, 1.1, 'text-align:right'));
+      if (signOff) L.append(sign(26, 'right'));
       L.append(st);
       break;
     }
@@ -398,7 +400,7 @@ function drawCard(c, lk, own) {
 
   // Bigger greeting or name: lay the layout out taller and scale it down to fit, as the app does.
   let extra = 0;
-  for (const [r, grow] of [['h', 140], ['n', 90]]) { const s = (lk[r] || {}).scale || 1; if (s > 1) extra += (s - 1) * grow; }
+  for (const [r, grow] of [['h', 140], ['n', 90], ['s', signOff ? 50 : 0]]) { const s = (lk[r] || {}).scale || 1; if (s > 1) extra += (s - 1) * grow; }
   L.style.height = CARD_H + extra + 'px';
   if (extra) { const k = CARD_H / (CARD_H + extra); L.style.transform = `scale(${k})`; L.style.transformOrigin = 'top center'; L.style.left = '0'; }
 

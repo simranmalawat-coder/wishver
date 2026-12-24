@@ -80,7 +80,7 @@ function looks(x) {
   const out = {};
   if (typeof x !== 'string' || x.length > 120) return out;
   for (const part of x.split(';')) {
-    const m = /^([hnw]):([a-z]*),(\d{2,3}),([0-9a-f]{8})?$/.exec(part);
+    const m = /^([hnws]):([a-z]*),(\d{2,3}),([0-9a-f]{8})?$/.exec(part);
     if (!m || (m[2] && !FONTS[m[2]])) continue;
     const pct = Number(m[3]); if (pct < 60 || pct > 160) continue;
     out[m[1]] = { font: FONTS[m[2]], scale: pct / 100, color: m[4] ? '#' + m[4].slice(2) : null };
