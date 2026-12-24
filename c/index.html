@@ -36,7 +36,7 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .env .e{width:220px;height:150px;background:#F5C8D4;border-radius:10px;position:relative;box-shadow:0 10px 26px rgba(181,75,106,.25);animation:bob 2s ease-in-out infinite}
 .env .e::before{content:"";position:absolute;left:0;right:0;top:0;height:0;border-left:110px solid transparent;border-right:110px solid transparent;border-top:86px solid #E9A9BC;border-radius:10px 10px 0 0}
 .env .e span{position:absolute;left:50%;top:62px;transform:translateX(-50%);font-size:30px}
-.env p{margin-top:26px;font-family:'Playfair Display',serif;font-size:20px;color:#5A2333}
+.env p{margin-top:26px;padding:0 24px;text-align:center;font-family:'Playfair Display',serif;font-size:20px;color:#5A2333}
 .env small{margin-top:6px;color:#7A5560}
 .env .seen{position:absolute;bottom:26px;left:20px;right:20px;text-align:center}
 /* A festival card's own opening (openings.js) instead of the envelope. */
@@ -45,7 +45,7 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .scene canvas{position:absolute;inset:0;width:100%;height:100%}
 .scene .title{position:absolute;top:13.5%;left:24px;right:24px;font-family:'Playfair Display',serif;font-weight:700;font-size:27px;line-height:1.25;white-space:pre-line}
 .scene small{position:absolute;left:20px;right:20px;color:#7A5560}.scene.dark small{color:#F5C8D4}.scene.snow small{color:#7A5560}
-.scene .seen{top:94.5%;font-size:12.5px}
+.scene .hint{top:88%;font-size:16px;font-weight:700}.scene .seen{top:94.5%;font-size:12.5px}
 @keyframes bob{50%{transform:translateY(-8px)}}
 .mute{position:fixed;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15);font-size:20px;cursor:pointer;z-index:4}
 .mute.ask{width:auto;border-radius:22px;padding:0 16px;font:700 14px 'DM Sans',sans-serif;color:#5A2333}
@@ -200,7 +200,7 @@ async function show() {
   btns.append(open); out.append(btns);
   out.append(el('p', 'note', 'Make cards like this for the people you love. Cards stay online for 7 days, then they’re deleted.'));
 
-  // A closed envelope first, which opens by itself (a tap skips the wait).
+  // A closed envelope first: the tap that opens it also lets the browser play the tune (it blocks sound before a tap).
   const who = cut(c.f, 40) || 'Someone', festival = c.o === 'O' && typeof c.fa === 'string' ? cut(c.l, 40) : '';
   const what = festival ? `${/^[AEIO]/.test(festival) ? 'an' : 'a'} ${festival} card` : 'a card';
   const tune = ['hb', 'ch', 'jb'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
@@ -212,7 +212,7 @@ async function show() {
     tune.volume = 0.7;
     let stopped = false;
     const m = el('button', 'mute', '🔊'); m.title = 'Mute';
-    // Browsers block sound until the page is touched: then a tap anywhere starts the tune, and the button says so.
+    // If the browser still refuses, the next tap anywhere starts the tune, and the button says so.
     const TOUCH = ['touchend', 'click', 'keydown'];
     const touched = (ev) => { if (!ev.target.closest?.('a, .mute')) start(); };
     const listen = (on) => { for (const t of TOUCH) document[on ? 'addEventListener' : 'removeEventListener'](t, touched, true); };
@@ -239,19 +239,20 @@ async function show() {
       else if (!stopped && !m.classList.contains('ask')) start();
     });
   }
-  if (festival && OPENINGS.includes(c.op)) {
+  if (festival && Object.hasOwn(OPENINGS, String(c.op))) {
     playOpening(c.op, `${who} sent you\n${what}`, counted ? `${cut(c.f, 40) || 'The sender'} can see when this card is opened` : '', openCard);
     return;
   }
   const env = el('div', 'env');
   const e = el('div', 'e'); e.append(el('span', '', '💌')); env.append(e);
-  env.append(el('p', '', `${who} sent you ${what}`));
+  env.append(el('p', '', `${who} sent you ${what}`), el('small', '', 'Tap to open'));
+  env.tabIndex = 0; env.setAttribute('role', 'button');
   if (counted) env.append(el('small', 'seen', `${cut(c.f, 40) || 'The sender'} can see when this card is opened`));
   document.body.append(env);
   let gone = false;
   const openIt = () => { if (gone) return; gone = true; env.classList.add('gone'); openCard(); };
   env.addEventListener('click', openIt);
-  soon(openIt);
+  env.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openIt(); } });
 }
 show();
 </script>

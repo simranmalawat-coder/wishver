@@ -1,8 +1,12 @@
-// A festival card's opening: a full-screen scene that plays once by itself (the diyas light, colours fly…),
-// then the card. The app draws the same scenes in app/lib/widgets/card_opening.dart: keep the two in step.
+// A festival card's opening: a full-screen scene that plays once on a tap (light the diyas, throw colours…),
+// then the card. The tap is what lets the tune play: browsers block sound before one. The app draws the same scenes in
+// app/lib/widgets/card_opening.dart (keep the two in step), but there they play by themselves.
 
-const OPENINGS = ['diyas', 'colours', 'fireworks', 'snow', 'kites', 'lanterns'];
-const WAIT_MS = 1500, PLAY_MS = 3000, IDLE_MS = 12000;
+const OPENINGS = {
+  diyas: 'Tap to light the diyas', colours: 'Tap to throw colours', fireworks: 'Tap to light the fireworks',
+  snow: 'Tap to light the tree', kites: 'Tap to fly the kites', lanterns: 'Tap to light the lanterns',
+};
+const PLAY_MS = 3000, IDLE_MS = 12000;
 const C = { berry: '#B54B6A', rose: '#D9809A', blush: '#F5C8D4', orange: '#EF8A4E', cream: '#FFE9D6', mint: '#6DBFAE', lilac: '#A493D6', blue: '#7FA6E0', peach: '#F6B48A' };
 const BRIGHT = [C.rose, C.mint, C.lilac, C.peach, C.blue, C.berry];
 const sceneIsDark = (scene) => scene !== 'colours' && scene !== 'kites';
@@ -52,7 +56,9 @@ function drawOpening(x, w, height, scene, t, p) {
       halo(180, h * 0.6, 300, C.peach, 0.4 * part(0.2, 0.6));
       diya(180, h * 0.56, 1.7, 1, 0);
       [[56, 0.70], [304, 0.70], [118, 0.76], [242, 0.76], [180, 0.80], [40, 0.83], [320, 0.83], [106, 0.88], [254, 0.88]].forEach(([cx, cy], i) => {
-        diya(cx, h * cy, 0.62, ease(part(0.08 + i * 0.065, 0.12)), i + 1);
+        // The hint sits among the lower ones until the tap: they come up with their light.
+        const show = cy > 0.78 ? part(0.02, 0.1) : 1;
+        if (show > 0) diya(cx, h * cy, 0.62 * show, ease(part(0.08 + i * 0.065, 0.12)), i + 1);
       });
     },
     colours() {
@@ -170,27 +176,15 @@ function drawOpening(x, w, height, scene, t, p) {
   x.save(); x.translate((w - 360 * k) / 2, 0); x.scale(k, k); scenes[scene](); x.restore();
 }
 
-// Runs f WAIT_MS after the page is on screen: long enough to read who it's from. A card in a background tab waits.
-function soon(f) {
-  function go() {
-    if (document.hidden) return;
-    document.removeEventListener('visibilitychange', go);
-    setTimeout(f, WAIT_MS);
-  }
-  document.addEventListener('visibilitychange', go);
-  go();
-}
-
-// Shows the scene over the page. It plays by itself (a tap skips the wait) and removes itself at the end.
-// onPlay runs as it starts, inside the tap if there was one (so the tune may play).
+// Shows the scene over the page. onPlay runs inside the tap (so the tune may play); the scene removes itself at the end.
 function playOpening(scene, title, note, onPlay) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const env = document.createElement('div'), cv = document.createElement('canvas');
-  env.className = 'scene ' + scene + (sceneIsDark(scene) ? ' dark' : ''); // on the snow the note needs dark letters
+  env.className = 'scene ' + scene + (sceneIsDark(scene) ? ' dark' : ''); // on the snow the words need dark letters
   env.tabIndex = 0; env.setAttribute('role', 'button');
   const add = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; env.append(e); return e; };
   env.append(cv);
-  const words = [add('p', 'title', title)];
+  const words = [add('p', 'title', title), add('small', 'hint', OPENINGS[scene])];
   if (note) words.push(add('small', 'seen', note));
   document.body.append(env);
   document.body.style.overflow = 'hidden';
@@ -220,5 +214,4 @@ function playOpening(scene, title, note, onPlay) {
   }
   env.addEventListener('click', start);
   env.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); } });
-  soon(start);
 }
