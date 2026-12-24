@@ -45,9 +45,10 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .scene canvas{position:absolute;inset:0;width:100%;height:100%}
 .scene .title{position:absolute;top:13.5%;left:24px;right:24px;font-family:'Playfair Display',serif;font-weight:700;font-size:27px;line-height:1.25;white-space:pre-line}
 .scene small{position:absolute;left:20px;right:20px;color:#7A5560}.scene.dark small{color:#F5C8D4}.scene.snow small{color:#7A5560}
-.scene .hint{top:88%;font-size:16px;font-weight:700}.scene .seen{top:94.5%;font-size:12.5px}
+.scene .seen{top:94.5%;font-size:12.5px}
 @keyframes bob{50%{transform:translateY(-8px)}}
 .mute{position:fixed;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15);font-size:20px;cursor:pointer;z-index:4}
+.mute.ask{width:auto;border-radius:22px;padding:0 16px;font:700 14px 'DM Sans',sans-serif;color:#5A2333}
 .listen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .listen a{background:#fff;color:#1f1f1f;text-decoration:none;border-radius:18px;padding:6px 12px;font-size:13px;font-weight:700}
 .songbox{background:#1f1f1f;color:#fff;border-radius:12px;padding:16px 14px 14px}
@@ -199,31 +200,39 @@ async function show() {
   btns.append(open); out.append(btns);
   out.append(el('p', 'note', 'Make cards like this for the people you love. Cards stay online for 7 days, then they’re deleted.'));
 
-  // A closed envelope first: the tap that opens it also lets the phone play the tune (phones block sound before a tap).
+  // A closed envelope first, which opens by itself (a tap skips the wait).
   const who = cut(c.f, 40) || 'Someone', festival = c.o === 'O' && typeof c.fa === 'string' ? cut(c.l, 40) : '';
   const what = festival ? `${/^[AEIO]/.test(festival) ? 'an' : 'a'} ${festival} card` : 'a card';
   const tune = ['hb', 'ch'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
-  function tapped() {
+  function openCard() {
     turnPictures();
     if (counted) opened(counted);
     if (!tune) return;
-    tune.volume = 0.7; tune.play().catch(() => {});
     const m = el('button', 'mute', '🔊'); m.title = 'Mute';
-    m.onclick = () => { tune.muted = !tune.muted; m.textContent = tune.muted ? '🔇' : '🔊'; if (!tune.muted && tune.ended) { tune.currentTime = 0; tune.play(); } };
+    const playing = () => { m.className = 'mute'; m.textContent = '🔊'; m.title = 'Mute'; };
+    m.onclick = () => {
+      if (m.classList.contains('ask')) { playing(); tune.play().catch(() => {}); return; }
+      tune.muted = !tune.muted; m.textContent = tune.muted ? '🔇' : '🔊'; if (!tune.muted && tune.ended) { tune.currentTime = 0; tune.play(); }
+    };
+    // Browsers block sound until the page is touched: then the button offers the tune instead.
+    tune.volume = 0.7;
+    tune.play().catch(() => { m.className = 'mute ask'; m.textContent = '🔊 Play the tune'; m.title = ''; });
     document.body.append(m);
     for (const f of document.querySelectorAll('iframe')) f.addEventListener('focus', () => tune.pause());
   }
-  if (festival && Object.hasOwn(OPENINGS, String(c.op))) {
-    playOpening(c.op, `${who} sent you\n${what}`, counted ? `${cut(c.f, 40) || 'The sender'} can see when this card is opened` : '', tapped);
+  if (festival && OPENINGS.includes(c.op)) {
+    playOpening(c.op, `${who} sent you\n${what}`, counted ? `${cut(c.f, 40) || 'The sender'} can see when this card is opened` : '', openCard);
     return;
   }
   const env = el('div', 'env');
   const e = el('div', 'e'); e.append(el('span', '', '💌')); env.append(e);
   env.append(el('p', '', `${who} sent you ${what}`));
-  env.append(el('small', '', 'Tap to open'));
   if (counted) env.append(el('small', 'seen', `${cut(c.f, 40) || 'The sender'} can see when this card is opened`));
   document.body.append(env);
-  env.addEventListener('click', () => { env.classList.add('gone'); tapped(); }, { once: true });
+  let gone = false;
+  const openIt = () => { if (gone) return; gone = true; env.classList.add('gone'); openCard(); };
+  env.addEventListener('click', openIt);
+  soon(openIt);
 }
 show();
 </script>
