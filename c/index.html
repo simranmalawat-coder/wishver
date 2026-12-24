@@ -208,17 +208,27 @@ async function show() {
     turnPictures();
     if (counted) opened(counted);
     if (!tune) return;
+    tune.loop = true; // for as long as the card is open (the chime alone is 6 seconds)
+    let stopped = false;
     const m = el('button', 'mute', '🔊'); m.title = 'Mute';
     const playing = () => { m.className = 'mute'; m.textContent = '🔊'; m.title = 'Mute'; };
     m.onclick = () => {
-      if (m.classList.contains('ask')) { playing(); tune.play().catch(() => {}); return; }
-      tune.muted = !tune.muted; m.textContent = tune.muted ? '🔇' : '🔊'; if (!tune.muted && tune.ended) { tune.currentTime = 0; tune.play(); }
+      if (m.classList.contains('ask')) { playing(); stopped = false; tune.play().catch(() => {}); return; }
+      tune.muted = !tune.muted; m.textContent = tune.muted ? '🔇' : '🔊';
+      if (!tune.muted && tune.paused) { stopped = false; tune.play().catch(() => {}); }
     };
     // Browsers block sound until the page is touched: then the button offers the tune instead.
     tune.volume = 0.7;
     tune.play().catch(() => { m.className = 'mute ask'; m.textContent = '🔊 Play the tune'; m.title = ''; });
     document.body.append(m);
-    for (const f of document.querySelectorAll('iframe')) f.addEventListener('focus', () => tune.pause());
+    // Their song instead of the tune; and no tune from a page out of sight.
+    const stop = () => { stopped = true; tune.pause(); };
+    for (const f of document.querySelectorAll('iframe')) f.addEventListener('focus', stop);
+    for (const a of document.querySelectorAll('.listen a')) a.addEventListener('click', stop);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) tune.pause();
+      else if (!stopped && !m.classList.contains('ask')) tune.play().catch(() => {});
+    });
   }
   if (festival && OPENINGS.includes(c.op)) {
     playOpening(c.op, `${who} sent you\n${what}`, counted ? `${cut(c.f, 40) || 'The sender'} can see when this card is opened` : '', openCard);
