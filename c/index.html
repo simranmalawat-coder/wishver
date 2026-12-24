@@ -52,6 +52,11 @@ main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-directi
 .listen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .listen a{background:#fff;color:#1f1f1f;text-decoration:none;border-radius:18px;padding:6px 12px;font-size:13px;font-weight:700}
 .songbox{background:#1f1f1f;color:#fff;border-radius:12px;padding:16px 14px 14px}
+.soon{margin:auto;width:calc(100% - 64px);max-width:300px;padding:28px 22px 20px;border:0;border-radius:20px;background:#FFFBF7;color:#5A2333;text-align:center;box-shadow:0 14px 40px rgba(58,20,32,.35)}
+.soon::backdrop{background:rgba(58,20,32,.55)}
+.soon p{font-family:'Playfair Display',serif;font-weight:700;font-size:21px;line-height:1.35;margin:10px 0 20px}
+.soon .big{margin:0}
+.soon button{width:100%;border:0;cursor:pointer;font-family:inherit}
 .songbox b{display:block}.songbox i{font-style:normal;color:#bbb;font-size:13px}
 </style>
 </head>
@@ -89,6 +94,25 @@ function looks(x) {
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function cut(s, n) { s = typeof s === 'string' ? s.trim() : ''; return s.length > n ? s.slice(0, n) : s; }
+
+// Wishver is on Android only for now: on an iPhone or iPad (which says it's a Mac, but has a touch screen) the buttons say so.
+const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function comingSoon() {
+  const d = el('dialog', 'soon'), ok = el('button', 'btn b1', 'OK');
+  ok.onclick = () => d.remove();
+  d.onclick = (ev) => { if (ev.target === d) d.remove(); };
+  d.onclose = () => d.remove();
+  d.append(el('div', 'big', '💌'), el('p', '', 'Wishver is coming to iPhone soon'), ok);
+  document.body.append(d);
+  d.showModal();
+}
+function getWishver() {
+  const b = el('a', 'btn b2', 'Get Wishver'), w = el('div', 'btns');
+  b.href = PLAY;
+  b.onclick = (ev) => { if (onApple()) { ev.preventDefault(); comingSoon(); } };
+  w.append(b);
+  return w;
+}
 
 async function unpack(data) {
   const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
@@ -151,14 +175,14 @@ async function show() {
       data = j.data;
     } catch {
       out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
-      const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
+      out.append(getWishver());
       return;
     }
   }
   try { if (!data || data.length > 4000) throw 0; c = await unpack(data); if (c.v !== 1 || !cut(c.t, 40) || !cut(c.w, 600)) throw 0; }
   catch {
     out.append(el('p', 'err', "This card link looks broken. Ask them to send it again."));
-    const b = el('a', 'btn b2', 'Get Wishver'); b.href = PLAY; const w = el('div', 'btns'); w.append(b); out.append(w);
+    out.append(getWishver());
     return;
   }
   document.title = `${cut(c.f, 40) || 'Someone'} sent you a Wishver card 💌`;
@@ -191,6 +215,7 @@ async function show() {
   const open = el('a', 'btn b1', 'Open in Wishver 💌'); open.href = 'wishver://card' + (photoCode ? '?seen=1#' + photoCode : '#' + data); // with a photo the app fetches the card itself
   open.onclick = (ev) => {
     ev.preventDefault();
+    if (onApple()) return comingSoon();
     let left = false;
     const away = () => { if (document.hidden) left = true; };
     document.addEventListener('visibilitychange', away);
