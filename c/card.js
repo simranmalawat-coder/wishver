@@ -1,6 +1,6 @@
 // The card drawn the way the app draws it (WishCardArt in app/lib/widgets/card_art.dart, 360 × 450):
 // layout, palette, decoration, each text's font / size / colour, the sender's own words and where they put
-// the photo. Photos never leave the phone, so the 3D cake (or rings) is where the photo is, as the app does
+// the photo when the sender sent it along; without one the 3D cake (or rings) is where the photo is, as the app does
 // for someone without a photo; the drawn ones below are for a picture that doesn't load. Keep this in step with card_art.dart and floral.dart.
 
 const CARD_W = 360, CARD_H = 450;
@@ -223,8 +223,9 @@ function txt(text, font, weight, size, colour, lh, extra = '') {
 }
 const one = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;';
 
-/// Builds the card: c is the unpacked card link, looks/own come from the page (its x and xt).
-function drawCard(c, lk, own) {
+/// Builds the card: c is the unpacked card link, looks/own come from the page (its x and xt), photo is where its photo
+/// is, or ''.
+function drawCard(c, lk, own, photoUrl = '') {
   // A festival's card: its artwork (fa, unknown ones a star) instead of the cake, and its own look (fs).
   const fest = c.o === 'O' && typeof c.fa === 'string' ? (FEST.includes(c.fa) ? c.fa : 'star') : '';
   const spec = String((fest ? c.fs : c.s) || '').split('.');
@@ -256,9 +257,18 @@ function drawCard(c, lk, own) {
     return holder;
   }
   const shown = fest ? (PICTURES.includes(c.fp) ? c.fp : fest) : anniversary ? 'rings' : 'cake';
-  const pic = (w, h, round) => framedPicture(shown, w, h, soft, round, () => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary)));
-  // The festival layouts: the picture on its own (or the cake in a circle).
-  const hero = (w) => (fest ? placed(box('flex:none', picture(shown, w, w * 0.76, () => festivalArt(fest, w)))) : photo(w * 0.62, soft));
+  const art3d = (w, h, round) => framedPicture(shown, w, h, soft, round, () => (fest ? festivalBox(fest, w, h, soft) : art(w, h, anniversary)));
+  // The sender's photo, cropped as in the app (PhotoOrArt); the picture above if it doesn't load.
+  const pic = (w, h, round) => {
+    if (!photoUrl) return art3d(w, h, round);
+    const i = document.createElement('img');
+    i.src = photoUrl; i.alt = ''; i.draggable = false;
+    i.style.cssText = `display:block;flex:none;box-sizing:border-box;width:${w}px;height:${h}px;object-fit:cover;object-position:50% 30%;background:${soft}`;
+    i.onerror = () => { const a = art3d(w, h, round); a.style.borderRadius = i.style.borderRadius; i.replaceWith(a); };
+    return i;
+  };
+  // The festival layouts: the picture on its own (or the photo or cake in a circle).
+  const hero = (w) => (fest && !photoUrl ? placed(box('flex:none', picture(shown, w, w * 0.76, () => festivalArt(fest, w)))) : photo(w * 0.62, soft));
   // The sign-off: the sender's own words, else "Love, Riya" on the letter and "Warm regards, Riya" on the festival layouts.
   const signOff = !['letter', 'classic', 'framed', 'banner'].includes(layout) ? '' : own('s') || (from && (layout === 'letter' ? `Love, ${from}` : `${hindi ? 'शुभकामनाओं सहित' : 'Warm regards'}, ${from}`));
   const sign = (size = 22, align = 'center') => signOff && t('s', signOff, SCRIPT, 700, size, accent, 1.1, `text-align:${align};flex:none;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden`);
@@ -346,7 +356,7 @@ function drawCard(c, lk, own) {
       });
       const head = turning ? (hindi ? `${turning} साल का साथ` : `${turning} years of love`) : headline;
       // The picture is the rings already, so an anniversary doesn't need the small drawn pair.
-      if (anniversary) L.append(photo(172, '#FFFFFF'), box('height:16px;flex:none'));
+      if (anniversary && !photoUrl) L.append(photo(172, '#FFFFFF'), box('height:16px;flex:none'));
       else L.append(photo(130, '#FFFFFF'), box('height:10px;flex:none'), box('flex:none', r), box('height:6px;flex:none'));
       L.append(t('n', name, SERIF, 600, 22, ink, 1.15, 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'),
         t('h', head, SCRIPT, 700, 30, accent, 1.1), box('height:8px;flex:none'), wishText(13, 3));
@@ -368,7 +378,7 @@ function drawCard(c, lk, own) {
       const words = box('flex:1;min-width:0');
       if (!own('h') && !fest) words.append(txt('GREETINGS ON YOUR', 'inherit', 400, 10, accent, 1.4, 'letter-spacing:3px'));
       words.append(t('h', fest ? headline : anniversary ? 'Anniversary' : 'Birthday', SERIF, 700, fest ? 26 : 30, ink, 1.15));
-      const a = pic(288, 150); a.style.cssText += 'width:100%;border-radius:4px';
+      const a = art3d(288, 150); a.style.cssText += 'width:100%;border-radius:4px';
       card.append(box('display:flex;align-items:flex-start;flex:none', words, placed(box('flex:none', stamp()))), box('height:12px;flex:none'),
         box('flex:none;height:150px;overflow:hidden;border-radius:4px', a), box('height:12px;flex:none'),
         t('n', name, SCRIPT, 700, 28, accent, 1.1, one), box('height:4px;flex:none'), wishText(12.5, 4, 'left'));

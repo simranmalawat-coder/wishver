@@ -140,13 +140,14 @@ function opened(code) {
 async function show() {
   const out = document.getElementById('out');
   let data = location.hash.slice(1);
-  let c, counted = '';
+  let c, counted = '', photoCode = '';
   if (/^[A-Za-z0-9]{8}$/.test(data)) {
     try {
       const r = STORE ? await fetch(`${STORE}/c/${data}`) : null;
       const j = r && r.ok ? await r.json() : null;
       if (!j || typeof j.data !== 'string') throw 0;
       if (j.count === true) counted = data; // its sender can see how many opened it
+      if (j.photo === true) photoCode = data;
       data = j.data;
     } catch {
       out.append(el('p', 'err', 'This card has expired. Cards stay online for 7 days; ask them to send it again.'));
@@ -163,7 +164,7 @@ async function show() {
   document.title = `${cut(c.f, 40) || 'Someone'} sent you a Wishver card 💌`;
   // The card as the app draws it: layout, colours, decoration, each text's look and the sender's own words.
   const own = (k) => c.xt && typeof c.xt === 'object' ? cut(c.xt[k], 60) : '';
-  const drawn = drawCard(c, looks(c.x), own);
+  const drawn = drawCard(c, looks(c.x), own, photoCode && `${STORE}/c/${photoCode}/photo`);
   out.append(drawn.el);
   drawn.fit();
   document.fonts.ready.then(drawn.fit);
@@ -187,7 +188,7 @@ async function show() {
 
   const btns = el('div', 'btns');
   // One button: opens the card in Wishver if it's installed; if the phone stays on this page, Wishver isn't there, so go to Play.
-  const open = el('a', 'btn b1', 'Open in Wishver 💌'); open.href = 'wishver://card#' + data;
+  const open = el('a', 'btn b1', 'Open in Wishver 💌'); open.href = 'wishver://card' + (photoCode ? '?seen=1#' + photoCode : '#' + data); // with a photo the app fetches the card itself
   open.onclick = (ev) => {
     ev.preventDefault();
     let left = false;
