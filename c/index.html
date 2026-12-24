@@ -203,7 +203,7 @@ async function show() {
   // A closed envelope first, which opens by itself (a tap skips the wait).
   const who = cut(c.f, 40) || 'Someone', festival = c.o === 'O' && typeof c.fa === 'string' ? cut(c.l, 40) : '';
   const what = festival ? `${/^[AEIO]/.test(festival) ? 'an' : 'a'} ${festival} card` : 'a card';
-  const tune = ['hb', 'ch'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
+  const tune = ['hb', 'ch', 'jb'].includes(c.bg) ? new Audio(`${c.bg}.m4a`) : null;
   function openCard() {
     turnPictures();
     if (counted) opened(counted);
