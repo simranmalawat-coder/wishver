@@ -15,6 +15,8 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:#FFFBF7;color:#5A2333
 main{width:100%;max-width:420px;padding:28px 20px 32px;display:flex;flex-direction:column;align-items:center}
 .brand{font-family:'Playfair Display',serif;font-weight:700;color:#B54B6A;font-size:17px;margin-bottom:30px}
 .brand span{font-family:'Dancing Script',cursive;font-size:22px}
+/* The full column, with each piece in its middle (else the long note at the end sets the width and the card sits left). */
+#out{width:100%}#out>*{margin-left:auto;margin-right:auto}
 .card{width:100%;max-width:330px;aspect-ratio:4/5;position:relative;transform:rotate(-1.5deg);box-shadow:0 8px 24px rgba(181,75,106,.2);overflow:hidden}
 .tape{position:absolute;top:-6px;left:50%;width:96px;height:26px;margin-left:-48px;background:rgba(245,200,212,.85);transform:rotate(3deg)}
 .big{font-size:64px;line-height:1;margin:18px 0 8px}
